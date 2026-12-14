@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Online Retail Store Management System</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b; --danger: #ef4444; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header { background: var(--card); padding: 16px 28px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
+    header h1 { margin: 0; font-size: 1.2rem; color: var(--accent); }
+    .container { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+    .card { background: var(--card); border-radius: 10px; padding: 20px; margin-bottom: 20px; border: 1px solid #334155; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+    input, select, button { padding: 10px 12px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: var(--text); font-size: 0.95rem; }
+    button { background: var(--accent); color: #0f172a; font-weight: 600; border: none; cursor: pointer; }
+    button:hover { opacity: 0.9; }
+    button.danger { background: var(--danger); color: #fff; }
+    button.secondary { background: #334155; color: var(--text); }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.92rem; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #334155; }
+    th { color: var(--muted); font-weight: 600; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+    .badge.ok { background: rgba(34,197,94,0.2); color: var(--ok); }
+    .badge.warn { background: rgba(245,158,11,0.2); color: var(--warn); }
+    .badge.danger { background: rgba(239,68,68,0.2); color: var(--danger); }
+    .stat-box { background: #0f172a; padding: 16px; border-radius: 8px; border: 1px solid #334155; }
+    .stat-box span { display: block; color: var(--muted); font-size: 0.85rem; }
+    .stat-box strong { font-size: 1.5rem; color: var(--accent); }
+    .hidden { display: none; }
+    .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    #toast { position: fixed; bottom: 20px; right: 20px; background: #334155; padding: 12px 18px; border-radius: 8px; border-left: 4px solid var(--accent); display: none; z-index: 99; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 50; }
+    .modal-bg.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Online Retail Store Management System (Linux IPC + MySQL)</h1>
+    <div id="userBar" class="hidden">
+      <span id="welcomeTxt" style="margin-right:12px; color:var(--muted);"></span>
+      <button class="secondary" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- AUTH SECTION -->
+    <div id="authView" class="card" style="max-width:440px; margin: 48px auto;">
+      <h2 style="margin-top:0;">System Login</h2>
+      <p style="color:var(--muted); font-size:0.9rem;">Demo accounts: <b>admin / admin123</b> or <b>customer1 / cust123</b></p>
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <input id="username" placeholder="Username" />
+        <input id="password" type="password" placeholder="Password" />
+        <div style="display:flex; gap:10px;">
+          <button style="flex:1;" onclick="login()">Login</button>
+          <button class="secondary" style="flex:1;" onclick="register()">Register Customer</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CUSTOMER VIEW -->
+    <div id="custView" class="hidden">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 style="margin:0;">Product Catalog (Real-Time Inventory)</h2>
+          <button class="secondary" onclick="loadCustomerData()">Refresh</button>
+        </div>
+        <div id="catalogGrid" class="grid" style="margin-top:16px;"></div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0;">My Orders & Live Delivery Tracking</h2>
+        <table>
+          <thead><tr><th>Order #</th><th>Product</th><th>Qty</th><th>Total (₹)</th><th>Payment Ref</th><th>Status</th></tr></thead>
+          <tbody id="custOrdersBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ADMIN VIEW -->
+    <div id="adminView" class="hidden">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 style="margin:0;">Sales & Inventory Analytics</h2>
+          <button class="secondary" onclick="loadAdminData()">Refresh Dashboard</button>
+        </div>
+        <div class="grid" style="margin-top:14px;">
+          <div class="stat-box"><span>Total Revenue</span><strong id="repRev">₹0.00</strong></div>
+          <div class="stat-box"><span>Total Orders</span><strong id="repOrd">0</strong></div>
+          <div class="stat-box"><span>Low Stock Alerts (&le;5)</span><strong id="repLow" style="color:var(--warn);">0</strong></div>
+          <div class="stat-box"><span>Registered Customers</span><strong id="repCust">0</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0;">Inventory Management</h2>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+          <input id="newName" placeholder="Product Name" />
+          <input id="newCat" placeholder="Category" />
+          <input id="newPrice" type="number" step="0.01" placeholder="Price (₹)" />
+          <input id="newStock" type="number" placeholder="Initial Stock" />
+          <button onclick="addProduct()">+ Add Product</button>
+        </div>
+        <table>
+          <thead><tr><th>ID</th><th>Product</th><th>Category</th><th>Price (₹)</th><th>Stock</th><th>Actions</th></tr></thead>
+          <tbody id="adminProdBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0;">Order Processing & Fulfillment</h2>
+        <table>
+          <thead><tr><th>Order #</th><th>Customer</th><th>Product</th><th>Qty</th><th>Total (₹)</th><th>Txn Ref</th><th>Status</th><th>Update</th></tr></thead>
+          <tbody id="adminOrdersBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0;">Customer Directory</h2>
+        <table>
+          <thead><tr><th>Customer ID</th><th>Username</th><th>Total Orders</th><th>Total Spend (₹)</th></tr></thead>
+          <tbody id="adminCustBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHECKOUT MODAL -->
+  <div id="payModal" class="modal-bg hidden">
+    <div class="card" style="width:380px; margin:0;">
+      <h3 style="margin-top:0;">Online Payment Checkout</h3>
+      <p id="paySummary" style="color:var(--muted);"></p>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <label>Quantity:</label>
+        <input id="payQty" type="number" min="1" value="1" oninput="updatePayTotal()" />
+        <label>Payment Method:</label>
+        <select id="payMethod">
+          <option value="UPI">UPI (Instant)</option>
+          <option value="CARD">Credit / Debit Card</option>
+          <option value="NETBANKING">Net Banking</option>
+        </select>
+        <input id="payDetail" placeholder="Enter UPI ID or Last 4 Digits of Card" />
+        <div style="display:flex; gap:10px; margin-top:8px;">
+          <button style="flex:1;" onclick="submitOrder()">Pay & Place Order</button>
+          <button class="secondary" onclick="closeModal()">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    let session = JSON.parse(sessionStorage.getItem('retail_session') || 'null');
+    let selectedProduct = null;
+
+    function clean(str) { return String(str).replace(/[|;,]/g, ' ').trim(); }
+
+    function notify(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      setTimeout(() => { t.style.display = 'none'; }, 3500);
+    }
+
+    async function api(payload) {
+      const res = await fetch('/cgi-bin/store.cgi', { method: 'POST', body: payload });
+      return (await res.text()).trim();
+    }
+
+    async function login() {
+      const u = clean(document.getElementById('username').value);
+      const p = clean(document.getElementById('password').value);
+      const out = await api(`LOGIN|${u}|${p}`);
+      const parts = out.split('|');
+      if (parts[0] === 'OK') {
+        session = { role: parts[1], userId: parts[2], username: u };
+        sessionStorage.setItem('retail_session', JSON.stringify(session));
+        renderApp();
+      } else {
+        notify(parts[1] || 'Login failed');
+      }
+    }
+
+    async function register() {
+      const u = clean(document.getElementById('username').value);
+      const p = clean(document.getElementById('password').value);
+      const out = await api(`REG|${u}|${p}`);
+      const parts = out.split('|');
+      notify(parts[1] || out);
+    }
+
+    function logout() {
+      sessionStorage.removeItem('retail_session');
+      session = null;
+      renderApp();
+    }
+
+    function renderApp() {
+      document.getElementById('authView').classList.toggle('hidden', !!session);
+      document.getElementById('userBar').classList.toggle('hidden', !session);
+      document.getElementById('custView').classList.toggle('hidden', !session || session.role !== 'customer');
+      document.getElementById('adminView').classList.toggle('hidden', !session || session.role !== 'admin');
+      if (session) {
+        document.getElementById('welcomeTxt').textContent = `${session.username} (${session.role.toUpperCase()})`;
+        if (session.role === 'customer') loadCustomerData();
+        else loadAdminData();
+      }
+    }
+
+    async function loadCustomerData() {
+      const pOut = await api('LIST_PROD');
+      const grid = document.getElementById('catalogGrid');
+      grid.innerHTML = '';
+      if (pOut.startsWith('OK|') && pOut.length > 3) {
+        pOut.slice(3).split(';').forEach(r => {
+          const [id, name, cat, price, stock] = r.split(',');
+          const st = parseInt(stock, 10);
+          grid.innerHTML += `
+            <div class="stat-box">
+              <span style="color:var(--accent);">${cat}</span>
+              <h3 style="margin:6px 0;">${name}</h3>
+              <p style="margin:4px 0; font-size:1.1rem; font-weight:700;">₹${price}</p>
+              <p style="margin:6px 0;"><span class="badge ${st > 5 ? 'ok' : (st > 0 ? 'warn' : 'danger')}">${st > 0 ? st + ' in stock' : 'Out of Stock'}</span></p>
+              <button ${st <= 0 ? 'disabled' : ''} onclick="openCheckout('${id}','${name}',${price},${st})">Buy Now</button>
+            </div>`;
+        });
+      }
+
+      const oOut = await api(`GET_ORDERS|customer|${session.userId}`);
+      const tbody = document.getElementById('custOrdersBody');
+      tbody.innerHTML = '';
+      if (oOut.startsWith('OK|') && oOut.length > 3) {
+        oOut.slice(3).split(';').forEach(r => {
+          const [oid, , pname, qty, total, status, txn] = r.split(',');
+          tbody.innerHTML += `<tr><td>#${oid}</td><td>${pname}</td><td>${qty}</td><td>₹${total}</td><td><code>${txn}</code></td><td><span class="badge ok">${status}</span></td></tr>`;
+        });
+      }
+    }
+
+    function openCheckout(id, name, price, maxStock) {
+      selectedProduct = { id, name, price, maxStock };
+      document.getElementById('payQty').value = 1;
+      document.getElementById('payQty').max = maxStock;
+      updatePayTotal();
+      document.getElementById('payModal').classList.remove('hidden');
+    }
+
+    function updatePayTotal() {
+      if (!selectedProduct) return;
+      const q = parseInt(document.getElementById('payQty').value || '1', 10);
+      document.getElementById('paySummary').textContent = `${selectedProduct.name} × ${q} = ₹${(selectedProduct.price * q).toFixed(2)}`;
+    }
+
+    function closeModal() { document.getElementById('payModal').classList.add('hidden'); }
+
+    async function submitOrder() {
+      const qty = parseInt(document.getElementById('payQty').value || '1', 10);
+      const method = clean(document.getElementById('payMethod').value);
+      const detail = clean(document.getElementById('payDetail').value);
+      if (!detail) { notify('Enter payment reference/UPI/card digits'); return; }
+      const out = await api(`ORDER|${session.userId}|${selectedProduct.id}|${qty}|${method}`);
+      const parts = out.split('|');
+      if (parts[0] === 'OK') {
+        closeModal();
+        notify(`Payment Success! Order #${parts[1]} | Ref: ${parts[2]}`);
+        loadCustomerData();
+      } else {
+        notify(parts[1] || 'Order failed');
+      }
+    }
+
+    async function loadAdminData() {
+      const rep = (await api('REPORT')).split('|');
+      if (rep[0] === 'OK') {
+        document.getElementById('repRev').textContent = `₹${parseFloat(rep[1]).toFixed(2)}`;
+        document.getElementById('repOrd').textContent = rep[2];
+        document.getElementById('repLow').textContent = rep[3];
+        document.getElementById('repCust').textContent = rep[4];
+      }
+
+      const pOut = await api('LIST_PROD');
+      const pBody = document.getElementById('adminProdBody');
+      pBody.innerHTML = '';
+      if (pOut.startsWith('OK|') && pOut.length > 3) {
+        pOut.slice(3).split(';').forEach(r => {
+          const [id, name, cat, price, stock] = r.split(',');
+          pBody.innerHTML += `
+            <tr>
+              <td>${id}</td><td>${name}</td><td>${cat}</td>
+              <td><input id="pr_${id}" type="number" step="0.01" value="${price}" style="width:100px;" /></td>
+              <td><input id="st_${id}" type="number" value="${stock}" style="width:80px;" /></td>
+              <td class="row-actions">
+                <button onclick="updProduct(${id})">Save</button>
+                <button class="danger" onclick="delProduct(${id})">Delete</button>
+              </td>
+            </tr>`;
+        });
+      }
+
+      const oOut = await api(`GET_ORDERS|admin|${session.userId}`);
+      const oBody = document.getElementById('adminOrdersBody');
+      oBody.innerHTML = '';
+      if (oOut.startsWith('OK|') && oOut.length > 3) {
+        oOut.slice(3).split(';').forEach(r => {
+          const [oid, uname, pname, qty, total, status, txn] = r.split(',');
+          oBody.innerHTML += `
+            <tr>
+              <td>#${oid}</td><td>${uname}</td><td>${pname}</td><td>${qty}</td><td>₹${total}</td><td><code>${txn}</code></td>
+              <td><span class="badge ok">${status}</span></td>
+              <td>
+                <select onchange="updOrder(${oid}, this.value)">
+                  <option ${status==='Placed'?'selected':''}>Placed</option>
+                  <option ${status==='Packed'?'selected':''}>Packed</option>
+                  <option ${status==='Shipped'?'selected':''}>Shipped</option>
+                  <option ${status==='Delivered'?'selected':''}>Delivered</option>
+                </select>
+              </td>
+            </tr>`;
+        });
+      }
+
+      const cOut = await api('LIST_CUST');
+      const cBody = document.getElementById('adminCustBody');
+      cBody.innerHTML = '';
+      if (cOut.startsWith('OK|') && cOut.length > 3) {
+        cOut.slice(3).split(';').forEach(r => {
+          const [cid, uname, cnt, spend] = r.split(',');
+          cBody.innerHTML += `<tr><td>#${cid}</td><td>${uname}</td><td>${cnt}</td><td>₹${parseFloat(spend).toFixed(2)}</td></tr>`;
+        });
+      }
+    }
+
+    async function addProduct() {
+      const n = clean(document.getElementById('newName').value);
+      const c = clean(document.getElementById('newCat').value);
+      const p = document.getElementById('newPrice').value;
+      const s = document.getElementById('newStock').value;
+      if (!n || !c || !p || !s) { notify('Fill all product fields'); return; }
+      const out = await api(`ADD_PROD|${n}|${c}|${p}|${s}`);
+      notify(out.split('|')[1] || out);
+      loadAdminData();
+    }
+
+    async function updProduct(id) {
+      const p = document.getElementById(`pr_${id}`).value;
+      const s = document.getElementById(`st_${id}`).value;
+      const out = await api(`UPD_PROD|${id}|${p}|${s}`);
+      notify(out.split('|')[1] || out);
+      loadAdminData();
+    }
+
+    async function delProduct(id) {
+      const out = await api(`DEL_PROD|${id}`);
+      notify(out.split('|')[1] || out);
+      loadAdminData();
+    }
+
+    async function updOrder(oid, status) {
+      const out = await api(`UPD_ORDER|${oid}|${status}`);
+      notify(out.split('|')[1] || out);
+      loadAdminData();
+    }
+
+    renderApp();
+  </script>
+</body>
+</html>

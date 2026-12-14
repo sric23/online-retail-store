@@ -1,0 +1,6 @@
+store_daemon
+store.cgi
+*.o
+*.out
+.vscode/
+.DS_Store
