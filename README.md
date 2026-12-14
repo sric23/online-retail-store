@@ -16,8 +16,11 @@ An online retail store management system built using **C**, **Linux Systems Prog
 - `index.html` — Single-page Admin and Customer web interface
 
 ## Build & Run
+
     sudo mysql < schema.sql
+    sudo mysql -e "CREATE USER IF NOT EXISTS 'retail_user'@'localhost' IDENTIFIED BY 'retail_pass'; GRANT ALL PRIVILEGES ON retail_db.* TO 'retail_user'@'localhost'; FLUSH PRIVILEGES;"
     gcc -Wall -Wextra store_daemon.c -o store_daemon $(mysql_config --cflags --libs) -lssl -lcrypto -lpthread
     sudo gcc -Wall -Wextra store.cgi.c -o /usr/lib/cgi-bin/store.cgi
+    sudo chmod 755 /usr/lib/cgi-bin/store.cgi
     sudo cp index.html /var/www/html/index.html
     ./store_daemon
